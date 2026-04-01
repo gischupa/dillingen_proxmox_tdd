@@ -1,0 +1,305 @@
+# Serveinstallation I
+
+In diesem Teil der Handout-Serie konzentrieren wir uns 
+auf Aspekte der Serverseite. Dazu installieren wir ein 
+Heimlabor mit Proxmox und lassen darauf als virtuelle 
+Maschine ein Ubuntu laufen, so wie wir es im Internet
+mieten können.
+
+**Typische Frage: Warum virtualisieren?**  
+Du kannst das Ubuntu natürlich auch direkt auf einem 
+Rechner installieren - und zwar immer wieder, wenn 
+du etwas Neues ausprobieren willst. Auf dem Proxmox 
+kannst du einfach auf einen Snapshot des Ubuntu 
+zurückwechseln, den du direkt nach der Basisinstallation 
+gemacht hast. Das spart viel Zeit -- auf Dauer.  
+Aber natürlich zwingt dich niemand dazu! Überpringe einfach 
+den Proxmox-Teil und lies im Ubuntu-Teil weiter.
+
+## Proxmox
+
+Für diesen Workshop -- und auch im schulischen Umfeld -- wird 
+für \git ein richtiger Server benötigt. Entweder du mietest 
+einen LinuxServer im Internet bei einem der typischen Anbieter
+wie Strato, Contabo, ... oder du installierst auf einem eigenen 
+Computer Proxmox. Dabei handelt es sich um eine kostenlose 
+Virtualisierungsplattform. Die nachfolgenden Schritte beschreiben 
+lediglich eine Basisinstallation! Für komplexere Szenarien führt 
+an einer tieferen Beschäftigung ohnehin kein Weg vorbei.
+
+Die Anforderungen an den Rechner sind nach heutigen Maßstäben 
+eher moderat. Ein Mehrkernprozessor und mindestens 8GB RAM sind 
+sinnvoll. Für eigene kleine Versuche genügt auch weniger, aber mit 
+dem RAM kann es dann knapp werden.
+
+Verwaltet wird der Proxmox-Server später dann nur noch über 
+eine Weboberfläche. Eine GUI im eigentlichen Sinn besitzt 
+Proxmox nicht. Du benötigst also noch ein weiteres Gerät (Laptop, ...) für den Webzugriff.
+
+\begin{tcolorbox}[title=WARNUNG]
+Auf dem späteren Server werden bei der Installation sämtliche Daten gelöscht!!!
+\end{tcolorbox}
+
+### Installation
+Proxmox kann als Image aus dem Internet (proxmox.com) geladen werden und muss dann zu einem bootfähigen USB-Stick gemacht werden. Aktuell würde ich hier zu *ventoy* raten, das es für alle Plattformen gibt.
+
+Wie ein Computer von USB gestartet werden kann, ist so unterschiedlich, dass man nur auf die Dokumentation oder das Internet verweisen kann.  
+Im Regelfall führt das Drücken einer bestimmten Funktionstaste (Lenovo gerne F12, HP manchmal F9) zum richtigen Zeitpunkt (wiederholtes Drücken nach dem Einschalten bis etwas passiert) in einen Setup oder ein Bootmenü.
+
+Nach dem Auswählen des USB-Sticks kannst du bei *ventoy* das Image wählen, von dem gestartet werden soll. 
+
+![](bilder/inst/proxmox_core/Auswahl_001.png)
+
+Die grafische Installation wartet auf die Zuteilung einer 
+IP-Adresse durch den DHCP-Server -- das kann etwas dauern.
+
+![](bilder/inst/proxmox_core/Auswahl_002.png)
+
+Akzeptiere dann die Lizenz (rechts unten). Du verwendest die kostenlose Version ohne Subscription.
+
+![](bilder/inst/proxmox_core/Auswahl_003.png)
+
+Du sollst entscheiden, auf welcher Festplatte Proxmox installiert werden soll. 
+
+![](bilder/inst/proxmox_core/Auswahl_004.png)
+
+Tastaturlayout und Zeitzone sollten klar sein
+
+![](bilder/inst/proxmox_core/Auswahl_005.png)
+
+Das Kennwort sollte den üblichen Richtlinien entsprechen.
+Eine Mailadresse **muss** angegeben werden, wirkt sich aber 
+nicht aus.
+
+![](bilder/inst/proxmox_core/Auswahl_006.png)
+
+Der Hostname muss gesetzt werden und die IP-Adressen sollten 
+deinem lokalen Netzwerk entsprechen. Eigentlich wurde ein 
+Vorschlag beim Booten vom DHCP-Server geliefert, ich hatte 
+aber auch Fälle, wo dieser unbrauchbar war. Die /24 stellt 
+übrigens die Subnetmask dar, falls dir diese Schreibweise
+unbekannt sein sollte.
+
+\samplestart
+**VORSICHT**  
+Diese Adresse wird als **statische** IP im Proxmox 
+eingetragen. Damit wird dann zukünftig der DHCP-Server umgangen.
+Dieser kann die IP-Adresse erneut vergeben und 
+Probleme sind vorprogrammiert. Verwende also entweder eine 
+Adresse aus einem Bereich, den der DHCP-Server nicht verwaltet, 
+oder stelle (in den Tiefen des Systems) den Proxmox auf dynamisch 
+Adressen um. Diesen Weg empfehle ich **nicht**! Von einem Server 
+sollte man wissen, dass er immer unter der gleichen Adresse 
+erreichbar ist.
+\sampleend
+
+![](bilder/inst/proxmox_core/Auswahl_007.png)
+
+Nun sollte der Server neu starten und dir am Bildschirm zeigen, wie 
+du ihn zukünftig erreichen kannst:
+
+```bash
+https://<IP-Adresse>:8006
+```
+
+Beim ersten Aufruf dieser Seite bekommst du eine Warnung wegen eines 
+selbst signierten Zertifikats. Über *erweitert* kannst du die Seite 
+gefahrlos trotzdem aufrufen.
+
+
+### Installation Ubuntu 
+In diesem Abschnitt wird die Installation von Ubuntu auf dem Proxmox beschrieben, 
+zumindest der Teil, der Proxmox-spezifisch ist. Die allgemeine Installation 
+kommt danach. 
+
+Als Vorbereitung muss das aktuelle *Ubuntu LTS 24.04* als iso-Image heruntergeladen werden. Das **kann** bereits auf dem Proxmox gemacht werden, **falls** man die exakte URL für den Download kennt.  
+Andernfalls lädst du das Image auf dein Endgerät und machst dann einen 
+Upload auf den Proxmox. Keine Angst -- Details kommen sofort!
+
+**Proxmox aufrufen**  
+
+* Gehe im Browser auf die Seite `<proxmox-ip>:8006` 
+* Akzeptiere das Risiko wegen des fehlenden Zertifikats
+* Gib als Benutzer *root* und das festgelegte Kennwort ein.
+* Ignoriere die Warnung wegen der fehlenden Subscription.  
+  (Im Internet gibt es -- offizielle -- Anleitungen, wie du diese 
+   Warnung entfernen kannst.)
+
+Auf der Weboberfläche gibt es dann unendliche viele Einstellungsmöglichkeiten --
+wir beschränken uns nur auf die wichtigsten Aspekte für die Installation von 
+Ubuntu.  
+Am *linken Rand* befindet sich ein Menü, in dem die *Perspektive* auf den Server eingestellt werden kann -- eher logisch, eher speicherorientiert, ... . Im *mittleren Bereich* (schmal) wird der zu konfigurierende Aspekt gewählt und im großen *Fenster rechts* erfolgt dann die eigentliche Konfiguration.
+
+\bcenter
+![](bilder/inst/proxmox/left1.png){width=3cm}
+![](bilder/inst/proxmox/mid1.png){width=10cm}
+\ecenter
+
+Am linken Rand sind 2 Speicherbereiche zu erkennen:
+
+* local
+* local-lvm
+
+Die Platte wurde also in zwei Bereiche unterteilt. Im *local* Bereich 
+werden z.B. die heruntergeladenen Images für die Installation aufbewahrt,
+im LVM-Bereich (Logical Volume Manager) können weitere Speichermedien nahtlos eingebunden werden -- also nicht als *Laufwerk K* wie bei Windows, sondern so, als wäre dieses Laufwerk jetzt einfach größer^[Unter Windows gab (gibt?) es das als DFS (Distributed File System)]. Hier werden die installierten 
+Systeme (virtuelle Maschinen) gespeichert.
+
+**Ubuntu hochladen/herunterladen**  
+
+Ein direkter Download von Ubuntu über die URL ist etwas versteckt unter folgender Adresse zu finden:
+
+[releases.ubuntu.com](https://releases.ubuntu.com)
+    
+Wir verwenden aktuell Version 24.04.4.
+Das ist eine LTS-Version (Long Term Support) mit Updates bis 2029.  
+
+Auf dem Proxmox:
+
+* Wähle in der linken Spalte *local*
+* Wähle in der Mitte *iso-Images*
+* Button *Download from URL*
+* Füge die URL ein
+* Klicke auf *Query URL*
+* Klicke auf Download
+* Warte ...
+
+Diese URL sollte direkt funktonieren, falls du sie auf der Seite 
+nicht findest:  
+[https://releases.ubuntu.com/24.04.4/ubuntu-24.04.4-live-server-amd64.iso](https://releases.ubuntu.com/24.04.4/ubuntu-24.04.4-live-server-amd64.iso)
+
+Nach dem Download schließt du das Fenster einfach wieder.
+
+**Neue Virtuelle Maschine (VM) erstellen**  
+
+Klicke oben rechts auf *Create VM*.  
+
+Es folgt ein mehrseitiger Dialog, der bereits großteils sinnvoll vorbelegt ist:
+
+![Name vergeben](bilder/inst/proxmox/ubuprox_conf1.png)
+
+![Image wählen](bilder/inst/proxmox/ubuprox_conf2.png)
+
+![System - passt](bilder/inst/proxmox/ubuprox_conf3.png)
+
+![Disks - Größe anpassen](bilder/inst/proxmox/ubuprox_conf4.png)
+
+![CPU - höher gehen](bilder/inst/proxmox/ubuprox_conf5.png)
+
+![Speicher - höher gehen](bilder/inst/proxmox/ubuprox_conf6.png)
+
+![Netzwerk - passt](bilder/inst/proxmox/ubuprox_conf7.png)
+
+![Zusammenfassung](bilder/inst/proxmox/ubuprox_conf8.png)
+
+Nach der Zusammenfassung auf *Finish* klicken.  
+Nach kurze Zeit erscheint die VM mit Namen in der linken Spalte.  
+
+* Starte die VM über rechte Maustaste (RMT) oder Button rechts oben.
+* Starte die Console über RMT oder Button rechts oben.
+
+## Eigentliche Ubuntu-Installation
+
+Diese Installation verläuft nun identisch in Proxmox oder auf 
+dem physikalischen Rechner.
+
+Am Bildschirm siehst du für 30 Sekunden den Startbildschirm von Ubuntu, 
+bevor es weiter zur Installation geht.  
+
+![Startscreen](bilder/inst/proxmox/inst_1.png)
+
+![Sprachwahl](bilder/inst/proxmox/inst_2.png)
+
+![Tastaturwahl](bilder/inst/proxmox/inst_3.png)
+
+![Servervariante - passt](bilder/inst/proxmox/inst_4.png)
+
+![Netzwerkeinstellungen](bilder/inst/proxmox/inst_5.png)
+
+Bei den Netzwerkeinstallungen kannst du mit der TAB-Taste navigieren und 
+Untermenüs mit der LEER-Taste öffnen. 
+
+![Proxyadresse - leer](bilder/inst/proxmox/inst_6.png)
+
+![Spiegelserver - übernehmen](bilder/inst/proxmox/inst_7.png)
+
+![Festplatte](bilder/inst/proxmox/inst_8.png)
+
+LVM ist deutlich komplexer als eine *reine* Festplatte. Aus diesem 
+Grund hier mit TAB und LEER den Haken entfernen.
+
+![Zusammenfassung](bilder/inst/proxmox/inst_9.png)
+
+![Warnung - auf Fortfahren](bilder/inst/proxmox/inst_10.png)
+
+![Profil](bilder/inst/proxmox/inst_11.png)
+
+Die weiteren Anleitungen gehen von einem Benutzer mit Namen *benutzer*
+und dem Kennwort *gitkurs* aus.
+
+![Profil](bilder/inst/proxmox/inst_12.png)
+
+![Ubuntu-Pro - Nein Danke](bilder/inst/proxmox/inst_13.png)
+
+![SSH installieren - Wichtig](bilder/inst/proxmox/inst_14.png)
+
+SSH-Keys haben wir aktuell keine zum Importieren.
+
+![Weitere Dienste - Keine](bilder/inst/proxmox/inst_15.png)
+
+![Installation](bilder/inst/proxmox/inst_16.png)
+
+![Neu Starten](bilder/inst/proxmox/inst_17.png)
+
+Im Anschluss wird ein Druck auf die ENTER-Taste gefordert, um das iso-Image oder 
+den USB-Stick auszuhängen. Danach läuft der *Reboot* durch.
+
+Im Prinzip wäre jetzt direkt auf dem Server das Arbeiten möglich -- wir wollen das zukünftig aber dennoch über *ssh* machen -- aber erst nach dem aktualisieren des 
+Systems.
+
+Um die Installation abzurunden, bringen wir das System auf den aktuellen 
+Stand. Dafür meldest du dich einmalig als *benutzer* mit Kennwort *gitkurs* an.
+Nun gibst du ein:
+
+```bash
+sudo apt update 
+(Kennwort gitkurs, Zeichen werden nicht angezeigt!)
+sudo apt upgrade -y
+```
+Das dauert nun etwas, je nach Leitung und Umfang der Aktualisierung.
+
+**Rückfallsicherung**  
+Du hast jetzt eine schöne, saubere, nagelneue Ubuntu-Installation.
+Vielleicht ist es eine gute Idee, sich diese Installation als Schablone 
+zur Seite zu legen, um bei Bedarf einfach eine Kopie erstellen zu können.
+Falls du nicht mit Proxmox arbeitest, kannst du nun wieder etwas springen.
+
+Das geht wieder im linken Bereich RMT - *convert to template*, setzt aber voraus, dass du das Ubuntu zunächst herunter fährst. Aus dem Terminal geht das schnell
+über 
+
+```bash 
+sudo halt -p 
+```
+
+Dieses Template musst du clonen, um weiterarbeiten zu können --
+auch das wieder RMT im linken Bereich.  
+Ein *linked-Clone* ist super, weil er nur die Differenzen zur
+Vorlage speichert und extrem schnell erstellt ist. Ein *full-Clone* 
+kopiert wirklich die Vorlage. Diese darf später dann auch gelöscht werden, ohne dass es Probleme gibt.
+
+\samplestart
+**Vorsicht**   
+Die MAC-Adresse wird im Clon geändert und eigentlich sollte der 
+DHCP-Server dann eine neue IP-Adresse vergeben -- tut er bei mir aber nicht! 
+Wenn du also mehrere Clone gleichzeitig laufen lassen willst, so bekommst 
+du Schwierigkeiten.  
+Die *Lösung* ist (anscheinend) das Putzen einiger Dateien im Ubuntu:
+
+TODO: Testen
+```bash
+sudo 
+sudo ip addr show 
+```
+\sampleend
+
+

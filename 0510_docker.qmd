@@ -1,0 +1,338 @@
+# Docker
+
+Docker ist eine besonders effiziente Art der Virtualisierung. Es ist
+möglich, auf einem physikalischen Server viele virtuelle Server zu erstellen^[Das können andere Systeme wie VirtualBox, ... auch. Allerdings mus hier immer ein komplettes Betriebssystem virtualisiert werden und das kostet Ressourcen!]. 
+Diese Server können dann miteinander kommunizieren und Daten austauschen, du kannst sie 
+aber auch über das Internet zugänglich machen. Es ist auf diese Weise also kein
+Problem, mehrere eigenständige Datenbankserver parallel zu betreiben
+und damit Übungssysteme für Schüler bereit zu stellen. Wie groß
+der Server dimensioniert sein muss, hängt von den 
+speziellen Anforderungen ab (mit 6 Cores und 16 GB RAM geht schon einiges, 
+aber sicher nicht alles!).
+
+## Idee
+
+Nachdem Docker auf dem Server installiert ist (s.u.), kann man sich
+einfach die gewünschte Software als eine Art von Betriebssystem-Image 
+aus dem Netz herunterladen und als
+Container starten. Natürlich ist es eine Vertrauensfrage, welche
+Images man verwenden möchte, aber es gibt *offizielle* Images von 
+Firmen und Organisationen, denen man vertrauen kann:
+
+```bash
+docker search gitlab
+
+NAME                             DESCRIPTION    STARS     OFFICIAL
+alpinelinux/gitlab               Alpine...      11        
+okteto/gitlab                                   3         
+gitlab/gitlab-runner             GitLab ...     960       
+vulhub/gitlab                                   1         
+gitlab/gitlab-ce                 GitLab...      4310      
+gitlab/gitlab-runner-helper                     50        
+gitlab/gitlab-ee                 GitLab ...     549   
+```
+
+In dieser gekürzten Ausgabe ist also anscheinend kein *offizielles* Image dabei. Bei *gitlab/gitlab-ce* handelt es sich aber trotzdem um 
+eine offizielle Variante -- dafür recherchiert man kurz auf 
+[dockerhub](https://dockerhub.com) und dort ist [gitlab](https://hub.docker.com/r/gitlab/gitlab-ce)
+verlinkt, wo die entsprechenden Informationen stehen.
+
+Ich habe in diesem Dokument sowohl Anleitungen für \gitlab, als auch für \gitea
+aufgenommen. Generell ist \gitea schlanker, erfordert bei CI/CD aber einige 
+Workarounds im Vergleich zu \gitlab.
+
+\samplestart
+**Hinweis**  
+Es gibt auch andere Internetseiten, auf denen solche Images bereit stehen.
+Ein weiteres Beispiel ist [linuxserver.io](https://linuxserver.io).
+\sampleend
+
+Von einem Image kann man dann beliebig viele Instanzen der Software 
+erstellen -- sogenannte Container -- die auch fast ohne Zeitverlust 
+startbar sind. Der zeitraubendste Teil ist der anfängliche Download 
+des Images.
+
+**Hintergrund**  
+Images sind in Schichten organisiert, die nacheinander heruntergeladen werden. Dabei wird jeweils geprüft, welche Differenzen zum aktuellen 
+System benötigt werden, um arbeiten zu können.  
+Diese Schichtstruktur ist wichtig, wenn man eigene Images erstellen möchte. Der Erstellungsprozess macht nämlich immer auf der Schicht weiter, ab der Änderungen am Image vorgenommen werden müssen (weitere Software, 
+Dateiänderungen, ...). Auf diese Weise wird viel weniger Zeit benötigt,
+als bei einer komplett neuen Erstellung!
+
+## Installation von Docker
+
+\bxlarge
+```{.bash include="src/21_docker/docker_install_schmal.txt"}
+```
+\exlarge 
+
+\samplestart
+**Warnung**  
+Das abgedruckte Script befindet sich in den Kursmaterialien!
+Wegen des Layouts sind hier Zeilenumbrüche enthalten, die das Script 
+in der abgedruckten Form scheitern lassen!
+\sampleend
+
+Aktuell läuft Docker jetzt als Benutzer *root* (=Administrator)^[
+Das sollte man im professionellen Firmenumfeld lieber vermeiden]. 
+Damit der normale *Benutzer* ohne *sudo* Docker-Befehle ausführen
+darf, muss er noch der richtigen Gruppe zugeordnet werden.
+
+```bash
+sudo usermod -aG docker benutzer
+```
+
+(Der Benutzer muss sich danach einmal ab- und wieder anmelden.)
+
+Teste die Installation durch folgende Befehle:
+
+```bash
+docker --version
+docker compose version
+```
+
+## Kurzeinführung
+Es gibt sehr viele verschiedene Szenarien, wie Docker verwendet 
+werden kann und entsprechend 
+sind auch die Befehle zahlreich und unterschiedlich kompliziert.
+
+\samplestart
+**Hinweis**  
+Da nun Zugriffe auf verschiedene Ports des Servers erfolgen, die 
+aktuell durch die Firewall blockert sind, sollten wir diese 
+deaktivieren:
+
+\cmd{ufw disable}
+\sampleend
+
+Nachfolgend ein kleines *Work-along*, wo einige Befehle verwendet 
+und erklärt werden. Gib folgenden Befehl im Terminal ein:
+
+```bash
+docker run -d -p 8090:80 --name it-tools corentinth/it-tools
+```
+
+Die Ausgabe (außer die Hashes) sollte dann so aussehen:
+
+```bash
+Unable to find image 'corentinth/it-tools:latest' locally
+latest: Pulling from corentinth/it-tools
+43c4264eed91: Pull complete 
+45a30f47e80f: Pull complete 
+4c64d3291c88: Pull complete 
+9dc0279166b1: Pull complete 
+d3b17590914c: Pull complete 
+50d6cfdb81c6: Pull complete 
+6592d833752c: Pull complete 
+f4cab7bcfad1: Pull complete 
+65e7766bfa53: Pull complete 
+c5f5268086b8: Pull complete 
+Digest: sha256:8b8128748339583ca9...f61a216226fc28030731a5a61f
+Status: Downloaded newer image for corentinth/it-tools:latest
+bd072e349cab6408a3b5f2d7040d586a9149107d68031089f846d0526c028f45
+```
+
+Sieht nicht spktakulär aus, bis man `http://SERVERADRESSE:8090` aufruft.
+Du hast hier einen kompletten Server voll mit digitalem Spielzeug 
+erstellt -- in no time!
+
+Natürlich kannst du den Container einfach weiter laufen lassen -- wir 
+wollen uns aber einige Dinge ansehen:
+
+|Befehl|Wirkung|
+|------|-------|
+|docker run|versucht einen Container zu erstellen|
+|-d| im Hintergrund|
+|-p 8090:80|Von außen 8090, im Container eigentlich Port 80|
+|--name|siehst du bei `docker ps`|
+|corentinth/it-tools|Name des Images|
+
+Wenn du den Container weiter laufen lässt, ist Port 8090 blockiert!
+Du solltest dich bei eigenen Experimenten daran erinnern, einen 
+anderen Port zu verwenden.
+
+Es gibt nun zwei Stellen (oberflächlich) mit Informationen zu diesem Server.
+
+Das heruntergeladene Image siehst du so:
+\blarge
+```bash
+docker image ls
+
+# Ausgabe
+REPOSITORY             TAG       IMAGE ID       CREATED        SIZE
+corentinth/it-tools    latest    bb7ba9626731   2 months ago   56.2MB
+```
+\elarge
+
+Mit nachfolgendem Befehl überprüfst du den Status des Containers:
+
+\blarge
+```bash
+docker ps 
+
+# Ausgabe (gekürzt, am Ende steht der Name des Containers!)
+CONTAINER ID  IMAGE               COMMAND                gekürzt  
+bd072e349cab  corentinth/it-tools "/docker-entrypoint.…" gekürzt 
+```
+\elarge
+
+
+**Weitere Befehle**  
+
+|Befehl|Wirkung|
+|------|-------|
+|docker stop it-tools| Container stoppen|
+|docker stop bd072e349cab| geht auch|
+|docker start it-tools|Container starten|
+|docker start bd072e349cab| geht auch|
+|docker rm it-tools|Container entfernen -- Image bleibt!|
+|docker rmi "corentinth/it-tools"|Entfernt auch das Image|
+
+Damit ein Container gelöscht werden kann, muss er beendet sein.  
+Damit ein Image gelöscht werden kann, muss der Container gelöscht sein.
+
+## WICHTIGER HINWEIS
+
+Das Pullen von Images von der Plattform Dockerhub ist 
+in gewissen Grenzen kostenlos. Aktuell sind 100 Pulls in 
+6 Stunden ohne Anmeldung auf Dockerhub möglich (Stand März 2026). 
+Mit einem Account steigt die Anzahl auf 200 Pulls pro 6 Stunden. 
+Leider bezieht sich die Anzahl auf die IP-Adresse, von der der Pull erfolgt. 
+In einem Schulungszentrum ist die Anzahl möglicher Pulls 
+deshalb sehr schnell aufgebraucht. Bei dir zuhause oder 
+in der Schule reicht diese Anzahl für Experimente aber 
+durchaus.  
+
+## Detaillierter
+
+Für komplexere Szenarien wird der *docker run* Befehl wegen der 
+vielen Parameter aber etwas unübersichtlich. Es ist besser, dafür 
+eine Konfigurationsdatei zu verwenden.  
+
+Du kannst deine Szenarien in zwei Stufen ausbauen:
+
+* Anlegen einer Datei *Dockerfile*, in der die Parameter für *docker run* stehen.
+* Verwenden von *docker-compose* mit einer zusätzlichen Datei *docker-compose.yml*
+  um z.B. mehrere *Container* im Verbund zu managen. Dieses Verfahren werden wir bei
+  der Installation von \gitea und \gitlab verwenden.
+
+Da sowohl Syntax als auch Varianten von beiden Stufen für eine schnelle
+Behandlung zu komplex sind, verweise ich auf entsprechende Tutorials auf youtube
+oder eines der vielen Bücher zum Thema -- z.B. von Michael Kofler. 
+
+### Zum Verständnis: Ports
+Wir arbeiten hier mit Docker in einem Modus, wo die laufenden 
+Container über eine Bridge mit unserem Server verbunden sind. 
+Das bedeutet, dass die Container keine eigene IP-Adresse bekommen.
+Als Konsequenz müssen sich unser Server und die Container diese 
+Adresse teilen und damit kann z.B. Port 80 nur einmal verwendet 
+werden. Laufen mehrere Container mit Webservern, so brauchen wir 
+diesen Port aber mehrfach. Darum kümmert sich Docker, indem wir eine 
+Weiterleitung -- z.B. von Port 8090 -- in den Container auf den 
+dort verwendeten Port 80 definieren.
+
+### Zum Verständnis: Volumes 
+Damit ein Container mit Daten arbeiten kann, müssen die Daten in den 
+Container hinein. Dafür gibt es verschiedene Methoden, die wir nachfolgend
+kurz besprechen. Wichtig ist dafür die Entscheidung, was mit den Daten -- eventuell
+neu entstandenen Daten -- passieren soll, wenn der Container gelöscht wird. 
+Dürfen sie auch gelöscht werden? Müssen sie erhalten bleiben?
+
+Da wir hier *immer* mit Docker Compose arbeiten, gehe ich nicht auf 
+Volumes ein, die im Dockerfile definiert werden!
+
+#### Docker kümmert sich{.unnumbered}
+
+Angenommen, du verwendest in der Datei \datei{docker-compose.yml} bei der Definition
+deines Containers folgenden Code:
+
+```bash
+services:
+  db:
+    image: mariadb:8
+    ... 
+    ports:
+      - "3306:3306"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+```
+
+In diesem Fall erstellt Docker im Ordner \ordner{/var/lib/docker/volumes} 
+einen Ordner mit dem Namen \datei{db\_mariadb\_data}. Beachte den Prefix `db_`.
+Dieses *Volume* wird von Docker komplett verwaltet. Es gelten folgende Regeln:
+
+|Befehl|Wirkung|
+|------|-------|
+|docker compose stop| Daten und Volume bleiben erhalten|
+|docker compose down| Daten und Volume bleiben erhalten|
+|docker compose down -v| Daten und Volume werden gelöscht|
+
+#### Du kümmerst dich etwas{.unnumbered}
+
+Angenommen, die \datei{docker-compose.yml} enthält eine
+zusätzliche Information:
+
+```bash
+services:
+  db:
+    image: mariadb:8
+    ... 
+    ports:
+      - "3306:3306"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+
+volumes:
+  mariadb_data:
+```
+
+In diesem Fall passiert *fast* das Gleiche. Allerdings bekommt 
+das Volumen den Namen \datei{mariadb\_data} und nicht \datei{db\_mariadb\_data}.
+Der Servicename wird also *nicht* als Prefix verwendet.
+
+Das Verhalten beim Beenden ist identisch zu oben.
+
+#### Du kümmerst dich komplett{.unnumbered}
+
+Volumes können auch direkt von dir erstellt werden. 
+Das macht der Befehl
+
+```bash
+docker volume create mariadb_data 
+```
+
+Derartige Volumes heißen *extern* und werden in der \datei{docker-compose.yml}
+auch so eingetragen:
+
+```bash
+volumes:
+  mariadb_data:
+    external: true
+```
+Auch hier ist das Verhalten beim Beenden wieder identisch zu oben.
+
+#### Einbinden ist kein Volume{.unnumbered}
+
+Es ist allerdings auch möglich, statt eines Volumes einen sogenannten
+*Bind-Mount* zu verwenden. Dabei werden bestehende Ordner und Dateien 
+explizit in den Container verlinkt. Diese Daten bleiben auch bei 
+einem \cmd{docker compose down -v} erhalten.  
+Bei Bind-Mounts gibt es ein kleines Problem mit den Berechtigungen.
+Da bestimmte Dienste im Container einen bestimmten Benutzer verwenden 
+(z.B. den Benutzer mysql), der Ordner aber *DIR* gehört, stimmen die 
+Rechte nicht um schreiben zu dürfen. Das kann man durch \cmd{chown} 
+oder \cmd{chmod} regeln, führt mir hier aber zu weit.
+
+#### Copy and lose{.unnumbered}
+Du kannst auch bereits im Dockerfile dafür sorgen, 
+dass der Inhalt bestimmter Ordner fest in den Container kopiert 
+wird. Diese -- und neu generierte -- Daten sind beim Löschen dann 
+natürlich weg. Das kann trotzdem sinnvoll sein, wenn du zum Beispiel 
+nur eine Website anzeigen möchtest, wo keine wertvollen neuen Daten 
+entstehen. Useruploads müsstest du dann wieder über ein Volume oder 
+einen Bind-Mount retten.
+
+#### Anonyme Volumes{.unnumbered}
+... gibt es auch, vermeide ich aber lieber. Mit den oben beschriebenen
+Varianten entstehen sie auch gar nicht erst
+

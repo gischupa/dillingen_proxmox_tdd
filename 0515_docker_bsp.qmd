@@ -1,0 +1,151 @@
+# Docker in Beispielen
+In diesem Abschnitt soll an einfachen Beispielen 
+der Aufbau der Dateien \datei{Dockerfile} und \datei{docker-compose.yml}
+besprochen werden. Dieser Setup deckt wohlgemerkt nicht 
+alle Aspekte ab, die in diesem Umfeld möglich sind.
+
+Um Tippfehler (z.B. exakte Einrückungen) zu minimieren,
+liegen die entsprechenden Dateien auch alle in den 
+Kursmaterialien bereit. An deiner Stelle würde ich aber
+die Versuche nicht direkt dort machen, sondern den jeweiligen 
+Ordner in einen Spielbereich kopieren. Warum? Die Materialen 
+sind ja ein \git-Repository und falls du (warum auch immer)
+ein \cmd{reset --hard HEAD} ausführst ...
+
+## MariaDB (MySQL)
+Weil Datenbanken im Unterricht auch oft eine Rolle spielen, 
+erstellen wir einen Datenbankserver mit *MySQL* bzw. *MariaDB*. 
+Du findest die Docker-Dateien im Ordner \ordner{material/maria\_db}. 
+
+```bash
+docker compose up 
+```
+Du siehst nun alle Schritte, die bei der Erstellung des Systems 
+durchlaufen werden -- beim ersten Start ist das gut, um Fehlermeldungen
+zu sehen. Du kannst dich durch Drücken der Taste `d` von diesem 
+Prozess abkoppeln.
+
+Mit nachfolgenden Befehlen betrittst du den Container und gelangst 
+du an das CLI (Commandline Interface) von MariaDB, falls du auf 
+deinem lokalen Gerät keinen Datenbank-Client installiert hast:
+
+```bash
+docker exec -it mariadb_1 bash
+mariadb -h localhost -u root -p 
+# Kennwort ist rootpassword 
+```
+
+### Ein Blick in die Dateien
+Für MariaDB gibt es ein komplett vorkonfiguriertes Image,
+so dass ein Dockerfile unnötig ist. Die Umgebungsvariablen setzt
+du direkt über *docker-compose.yml*.
+
+Docker-Compose ist gewissermaßen das Managementsystem für den 
+Containerstart, wenn komplexere Szenarien abgebildet werden sollen.
+Die unsicheren Kennwörter müssen in dieser Datei angepasst werden! 
+
+
+```{.bash include="src/21_docker/maria_db/docker-compose.yml"}
+```
+
+Die Datei ist weitgehend selbsterklärend -- bis auf ein paar Stellen:
+
+**Ports**  
+Eigentlich habe ich das schon erklärt, erwähne es hier aber erneut. 
+Wenn auf einem Server mehrere Container mit einem Webserver 
+oder einer Datenbank laufen, dann kann der Port 80 oder 443 oder 3306 
+nur einmal verwendet werden. Aus diesem Grund kann man eine Art 
+von Port-Forwarding in den Container definieren. Durch 3307:3306 kann 
+von außen über Port 3307 auf den Port 3306 im Container zugegriffen werden.
+
+**Volumes**  
+Wie vorher besprochen, verwenden wir ein Volume mit dem Namen \datei{mariadb\_data}.
+Zusätzlich wird aber die *init.sql* als Bind-Mount im Container verfügbar gemacht.
+
+**Networks**  
+Immer wenn *docker compse* einen Container (oder mehrere) startet, wird
+für diesen ein eigenes Netzwerk erstellt. Es kann einen automatisch 
+generierten Namen bekommen oder eben den aus der Datei \datei{docker-compose.yml}.
+
+**Bonus**  
+Beim Erstellen des Maria-DB Containers kann auch automatisch der Inhalt der 
+Datei \datei{init.sql} in die Datenbank eingespielt werden. In den Materialien ist 
+das so konfiguriert, dass bereits eine Filmdatenbank angelegt wird.  
+
+Soll bei einem Neustart automatisch eine andere Datenbasis eingespielt werden,
+so muss beim Beenden des Containers auch das Volume gelöscht werden: 
+
+```bash
+docker compose down -v 
+```
+
+### PHP-MyAdmin
+
+In den Materialien befindet sich noch eine zweite Datei \datei{docker-compose-php.yml} 
+die zusätzlich noch PHP-MyAdmin als eigenen Container zur Verfügung stellt. 
+Der Zugriff auf diesen Container ist aktuell über Port 8080 konfiguriert. 
+Falls parallel weitere Container laufen, muss geprüft werden, ob dieser 
+Port verfügbar ist!
+
+
+Die `docker-compose.yml` um PHP-MyAdmin erweitert nun `docker-compose-php.yml`:
+
+**docker-compose-php.yml**  
+```{.bash include="src/21_docker/maria_db/docker-compose-php.yml"} 
+```
+
+Um diesen Container zu starten und zu beenden, musst du explizit die passende   
+`docker-compose-php.yml` angeben.
+
+```bash
+docker compose -f docker-compose-php.yml up -d
+docker compose -f docker-compose-php.yml down 
+```
+
+Der Container ist über Port 8080 im Browser erreichbar.  
+Das Kennwort für den *root*-Benutzer lautet aktuell *rootpassword*.
+
+## Lighttpd
+### Simple
+
+Manchmal benötigt man im Unterricht einen Webserver, der über die 
+schnelle Variante
+
+```bash
+python3 -m http.server --bind 0.0.0.0 1234
+```
+
+hinaus geht. Hier bietet sich wieder ein kleiner Docker-Container an.
+
+**Dockerfile**  
+```{.bash include="src/21_docker/lighttpd/simple/Dockerfile"}
+```
+Eine minimale \datei{docker-compose.yml} steuert dann 
+den Container:
+
+```{.bash include="src/21_docker/lighttpd/simple/docker-compose.yml"}
+```
+
+Zum Starten (und nach Änderungen der Konfiguration) verwendet man:
+
+```bash
+docker compose build   # nach Änderungen am Dockerfile
+docker compose up -d   # starten
+```
+
+Die Konfigurationstatei für lighttpd und eine minimale index.html werden automatisch in den Container kopiert.
+
+### Komplexer
+Im Material findest du auch eine Variante, wo du eine eigene Website direkt 
+in Lighttpd kopieren kannst. Die Site muss als ZIP-Datei mit dem Namen *website.zip* 
+im gleichen Ordner vorliegen.
+
+```{.bash include="src/21_docker/lighttpd/komplexer/Dockerfile"}
+```
+
+Auch hier verwendest du die gleiche \datei{docker-compose.yml}
+
+
+```{.bash include="src/21_docker/lighttpd/simple/docker-compose.yml"}
+```
+
